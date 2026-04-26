@@ -1,0 +1,12 @@
+django>=5.0
+djangorestframework
+djangorestframework-simplejwt
+django-cors-headers
+django-encrypted-model-fields
+django-apscheduler
+requests
+python-dotenv
+psycopg2-binary
+dj-database-url
+gunicorn
+cryptography
