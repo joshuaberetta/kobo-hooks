@@ -64,43 +64,29 @@ Webhook proxy for KoboToolbox — polls the project audit log and fans out event
    VITE_API_BASE_URL=https://kobo-hooks.imtools.info
    ```
 
-4. **Obtain a TLS certificate** (first deploy only — port 80 must be free):
+4. **Build and start services:**
    ```bash
-   docker compose --profile prod run --rm -p 80:80 certbot certonly --standalone \
-     -d kobo-hooks.imtools.info \
-     --email you@example.com \
-     --agree-tos --no-eff-email
+   docker compose up -d --build
    ```
-   Replace `you@example.com` with a real address — Let's Encrypt sends expiry notices there.
+   - Backend API: http://localhost:8003
+   - Frontend: http://localhost:3001
 
-5. **Build and start services:**
-   ```bash
-   docker compose --profile prod up -d --build
-   ```
-
-6. **Create a superuser** (first run only):
+5. **Create a superuser** (first run only):
    ```bash
    docker compose exec backend python manage.py createsuperuser
    ```
 
-7. Access: **https://kobo-hooks.imtools.info**
+6. **Set up system nginx** — copy the provided config and enable it:
+   ```bash
+   sudo cp nginx/nginx.conf /etc/nginx/sites-available/kobo-hooks
+   sudo ln -s /etc/nginx/sites-available/kobo-hooks /etc/nginx/sites-enabled/kobo-hooks
+   sudo nginx -t && sudo systemctl reload nginx
+   ```
 
-### TLS renewal
+7. **Obtain a TLS certificate:**
+   ```bash
+   sudo certbot --nginx -d kobo-hooks.imtools.info
+   ```
+   Certbot will update the nginx config and set up automatic renewal.
 
-Certificates expire after 90 days. Set up a monthly cron job on the host to renew automatically (nginx briefly stops while certbot re-validates via port 80):
-
-```bash
-crontab -e
-```
-
-Add (adjust the path):
-```
-0 3 1 * * cd /path/to/kobo-hooks && docker compose --profile prod stop nginx && docker compose --profile prod run --rm -p 80:80 certbot renew; docker compose --profile prod start nginx
-```
-
-To renew immediately:
-```bash
-docker compose --profile prod stop nginx
-docker compose --profile prod run --rm -p 80:80 certbot renew
-docker compose --profile prod start nginx
-```
+8. Access: **https://kobo-hooks.imtools.info**
