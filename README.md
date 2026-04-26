@@ -64,14 +64,43 @@ Webhook proxy for KoboToolbox — polls the project audit log and fans out event
    VITE_API_BASE_URL=https://kobo-hooks.imtools.info
    ```
 
-4. **Build and start services** (Caddy handles TLS automatically via Let's Encrypt):
+4. **Obtain a TLS certificate** (first deploy only — port 80 must be free):
    ```bash
-   docker compose up -d --build
+   docker compose --profile prod run --rm -p 80:80 certbot certonly --standalone \
+     -d kobo-hooks.imtools.info \
+     --email you@example.com \
+     --agree-tos --no-eff-email
+   ```
+   Replace `you@example.com` with a real address — Let's Encrypt sends expiry notices there.
+
+5. **Build and start services:**
+   ```bash
+   docker compose --profile prod up -d --build
    ```
 
-5. **Create a superuser** (first run only):
+6. **Create a superuser** (first run only):
    ```bash
    docker compose exec backend python manage.py createsuperuser
    ```
 
-6. Access: **https://kobo-hooks.imtools.info**
+7. Access: **https://kobo-hooks.imtools.info**
+
+### TLS renewal
+
+Certificates expire after 90 days. Set up a monthly cron job on the host to renew automatically (nginx briefly stops while certbot re-validates via port 80):
+
+```bash
+crontab -e
+```
+
+Add (adjust the path):
+```
+0 3 1 * * cd /path/to/kobo-hooks && docker compose --profile prod stop nginx && docker compose --profile prod run --rm -p 80:80 certbot renew; docker compose --profile prod start nginx
+```
+
+To renew immediately:
+```bash
+docker compose --profile prod stop nginx
+docker compose --profile prod run --rm -p 80:80 certbot renew
+docker compose --profile prod start nginx
+```

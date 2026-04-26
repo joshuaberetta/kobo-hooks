@@ -46,7 +46,7 @@ export default function LoginPage() {
     <Container size={420} mt={80}>
       <Title ta="center" mb="sm">KoboHooks</Title>
       <Text c="dimmed" size="sm" ta="center" mb="xl">
-        Sign in to your account
+        Webhook delivery for KoboToolbox forms
       </Text>
       <Paper withBorder shadow="sm" p="xl" radius="md">
         <form onSubmit={form.onSubmit(handleSubmit)}>

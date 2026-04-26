@@ -7,6 +7,8 @@ import {
   Select,
   Badge,
   Text,
+  ActionIcon,
+  Tooltip,
   Table,
   Card,
   Loader,
@@ -14,8 +16,10 @@ import {
   Pagination,
 } from '@mantine/core';
 import { DatePickerInput } from '@mantine/dates';
+import { IconRefresh } from '@tabler/icons-react';
 import dayjs from 'dayjs';
 import { useLogs, useAllProjects, useAllServices } from '../api/hooks';
+import { useQueryClient } from '@tanstack/react-query';
 import { KOBO_ACTIONS } from '../types';
 import type { DeliveryLog } from '../types';
 
@@ -74,8 +78,8 @@ export default function LogsPage() {
     searchParams.get('project_id')
   );
   const [serviceFilter, setServiceFilter] = useState<string | null>(null);
-  const [dateFrom, setDateFrom] = useState<Date | null>(null);
-  const [dateTo, setDateTo] = useState<Date | null>(null);
+  const [dateFrom, setDateFrom] = useState<string | null>(null);
+  const [dateTo, setDateTo] = useState<string | null>(null);
   const [page, setPage] = useState(1);
 
   const { data: allProjects } = useAllProjects();
@@ -93,6 +97,7 @@ export default function LogsPage() {
   };
 
   const { data, isLoading } = useLogs(filters);
+  const qc = useQueryClient();
 
   const totalPages = data ? Math.ceil(data.count / PAGE_SIZE) : 1;
 
@@ -112,7 +117,18 @@ export default function LogsPage() {
 
   return (
     <Stack>
-      <Title order={2}>Delivery Logs</Title>
+      <Group justify="space-between" align="center">
+        <Title order={2}>Delivery Logs</Title>
+        <Tooltip label="Refresh" withArrow>
+          <ActionIcon
+            variant="subtle"
+            size="lg"
+            onClick={() => qc.invalidateQueries({ queryKey: ['logs'] })}
+          >
+            <IconRefresh size={16} />
+          </ActionIcon>
+        </Tooltip>
+      </Group>
 
       <Group wrap="wrap" gap="sm">
         <Select

@@ -7,6 +7,8 @@ import {
   Text,
   Badge,
   Button,
+  ActionIcon,
+  Tooltip,
   TextInput,
   Switch,
   NumberInput,
@@ -15,15 +17,16 @@ import {
   Loader,
   Center,
   ScrollArea,
-  Table,
 } from '@mantine/core';
+import { modals } from '@mantine/modals';
 import { notifications } from '@mantine/notifications';
-import { IconPlus, IconSearch } from '@tabler/icons-react';
+import { IconPlus, IconSearch, IconTrash } from '@tabler/icons-react';
 import {
   useAvailableProjects,
   useMonitoredProjects,
   useAddProject,
   useUpdateProject,
+  useDeleteProject,
 } from '../api/hooks';
 import type { MonitoredProject } from '../types';
 
@@ -36,6 +39,7 @@ export default function ProjectsPage() {
   const { data: monitored, isLoading: loadingMonitored } = useMonitoredProjects(id);
   const addProject = useAddProject(id);
   const updateProject = useUpdateProject();
+  const deleteProject = useDeleteProject();
 
   const monitoredUids = new Set((monitored?.results ?? []).map((p) => p.kobo_uid));
 
@@ -54,6 +58,25 @@ export default function ProjectsPage() {
     } catch {
       notifications.show({ color: 'red', message: 'Failed to update project.' });
     }
+  }
+
+  function handleDelete(project: MonitoredProject) {
+    modals.openConfirmModal({
+      title: 'Remove project',
+      children: (
+        <Text size="sm">
+          Remove "{project.name}" from monitoring? All associated services and delivery logs will
+          also be permanently deleted.
+        </Text>
+      ),
+      labels: { confirm: 'Remove', cancel: 'Cancel' },
+      confirmProps: { color: 'red' },
+      onConfirm: () =>
+        deleteProject.mutate(project.id, {
+          onError: () =>
+            notifications.show({ color: 'red', message: 'Failed to remove project.' }),
+        }),
+    });
   }
 
   async function handleIntervalChange(project: MonitoredProject, seconds: number) {
@@ -90,20 +113,24 @@ export default function ProjectsPage() {
               <Center h={100}><Loader size="sm" /></Center>
             ) : (
               <ScrollArea h={400}>
-                <Table>
-                  <Table.Tbody>
-                    {filteredAvailable.map((p) => (
-                      <Table.Tr key={p.uid}>
-                        <Table.Td>
+                <Stack gap={0}>
+                    {filteredAvailable.map((p, i) => (
+                      <Group
+                        key={p.uid}
+                        justify="space-between"
+                        wrap="nowrap"
+                        align="center"
+                        py="xs"
+                        style={{ borderTop: i > 0 ? '1px solid var(--mantine-color-default-border)' : undefined }}
+                      >
+                        <div style={{ minWidth: 0, flex: 1 }}>
                           <Text size="sm">{p.name}</Text>
                           <Text size="xs" c="dimmed">{p.uid}</Text>
-                        </Table.Td>
-                        <Table.Td>
+                        </div>
+                        <Group gap="xs" wrap="nowrap" style={{ flexShrink: 0 }}>
                           <Badge variant="light" size="xs">
                             {p.deployment_status}
                           </Badge>
-                        </Table.Td>
-                        <Table.Td>
                           <Button
                             size="xs"
                             variant="light"
@@ -114,11 +141,10 @@ export default function ProjectsPage() {
                           >
                             {monitoredUids.has(p.uid) ? 'Added' : 'Monitor'}
                           </Button>
-                        </Table.Td>
-                      </Table.Tr>
+                        </Group>
+                      </Group>
                     ))}
-                  </Table.Tbody>
-                </Table>
+                </Stack>
               </ScrollArea>
             )}
           </Card>
@@ -142,11 +168,23 @@ export default function ProjectsPage() {
                           <Text size="sm" fw={500}>{project.name}</Text>
                           <Text size="xs" c="dimmed">{project.kobo_uid}</Text>
                         </div>
-                        <Switch
-                          checked={project.active}
-                          onChange={() => handleToggleActive(project)}
-                          size="sm"
-                        />
+                        <Group gap="xs" wrap="nowrap">
+                          <Switch
+                            checked={project.active}
+                            onChange={() => handleToggleActive(project)}
+                            size="sm"
+                          />
+                          <Tooltip label="Remove from monitoring" withArrow>
+                            <ActionIcon
+                              variant="subtle"
+                              color="red"
+                              size="sm"
+                              onClick={() => handleDelete(project)}
+                            >
+                              <IconTrash size={14} />
+                            </ActionIcon>
+                          </Tooltip>
+                        </Group>
                       </Group>
                       <Group gap="xs">
                         <Text size="xs">Poll every</Text>

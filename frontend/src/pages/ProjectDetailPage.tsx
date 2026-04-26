@@ -1,4 +1,4 @@
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useNavigate } from 'react-router-dom';
 import {
   Title,
   Stack,
@@ -6,16 +6,21 @@ import {
   Badge,
   Text,
   Button,
+  ActionIcon,
+  Tooltip,
   Card,
   Table,
   Loader,
   Center,
 } from '@mantine/core';
-import { IconWebhook, IconList } from '@tabler/icons-react';
+import { modals } from '@mantine/modals';
+import { notifications } from '@mantine/notifications';
+import { IconWebhook, IconList, IconTrash, IconRefresh } from '@tabler/icons-react';
 import { BarChart } from '@mantine/charts';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
-import { useProjectSummary } from '../api/hooks';
+import { useProjectSummary, useUpdateProject, useDeleteProject } from '../api/hooks';
+import { useQueryClient } from '@tanstack/react-query';
 import type { DeliveryLog } from '../types';
 
 dayjs.extend(relativeTime);
@@ -23,7 +28,38 @@ dayjs.extend(relativeTime);
 export default function ProjectDetailPage() {
   const { projectId } = useParams<{ projectId: string }>();
   const id = Number(projectId);
+  const navigate = useNavigate();
+  const qc = useQueryClient();
   const { data: summary, isLoading } = useProjectSummary(id);
+  const updateProject = useUpdateProject();
+  const deleteProject = useDeleteProject();
+
+  function handleToggleActive() {
+    updateProject.mutate(
+      { id, data: { active: !summary!.poller_active } },
+      { onError: () => notifications.show({ color: 'red', message: 'Failed to update project.' }) },
+    );
+  }
+
+  function handleDelete() {
+    modals.openConfirmModal({
+      title: 'Remove project',
+      children: (
+        <Text size="sm">
+          Remove "{summary!.project_name}" from monitoring? All associated services and delivery
+          logs will also be permanently deleted.
+        </Text>
+      ),
+      labels: { confirm: 'Remove', cancel: 'Cancel' },
+      confirmProps: { color: 'red' },
+      onConfirm: () =>
+        deleteProject.mutate(id, {
+          onSuccess: () => navigate(-1),
+          onError: () =>
+            notifications.show({ color: 'red', message: 'Failed to remove project.' }),
+        }),
+    });
+  }
 
   if (isLoading) return <Center h={200}><Loader /></Center>;
   if (!summary) return <Text c="dimmed">Project not found.</Text>;
@@ -45,6 +81,15 @@ export default function ProjectDetailPage() {
             {summary.poller_active ? 'Active' : 'Paused'}
           </Badge>
           <Button
+            variant="light"
+            color={summary.poller_active ? 'gray' : 'green'}
+            size="sm"
+            loading={updateProject.isPending}
+            onClick={handleToggleActive}
+          >
+            {summary.poller_active ? 'Pause' : 'Resume'}
+          </Button>
+          <Button
             component={Link}
             to={`/projects/${id}/services`}
             leftSection={<IconWebhook size={16} />}
@@ -60,6 +105,26 @@ export default function ProjectDetailPage() {
           >
             Logs
           </Button>
+          <Tooltip label="Remove from monitoring" withArrow>
+            <ActionIcon
+              variant="subtle"
+              color="red"
+              size="lg"
+              loading={deleteProject.isPending}
+              onClick={handleDelete}
+            >
+              <IconTrash size={16} />
+            </ActionIcon>
+          </Tooltip>
+          <Tooltip label="Refresh" withArrow>
+            <ActionIcon
+              variant="subtle"
+              size="lg"
+              onClick={() => qc.invalidateQueries({ queryKey: ['project-summary', id] })}
+            >
+              <IconRefresh size={16} />
+            </ActionIcon>
+          </Tooltip>
         </Group>
       </Group>
 

@@ -7,16 +7,19 @@ services:
       - sqlite_data:/app/db
     ports:
       - "8000:8000"
-    command: python manage.py runserver 0.0.0.0:8000
+    command: >
+      sh -c "python manage.py migrate &&
+             exec python manage.py runserver 0.0.0.0:8000"
 
   frontend:
-    build: ./frontend
+    image: node:20-slim
+    working_dir: /app
     volumes:
       - ./frontend:/app
       - /app/node_modules
     ports:
       - "5173:5173"
-    command: npm run dev -- --host
+    command: sh -c "npm install && exec npm run dev -- --host"
 
 volumes:
   sqlite_data:
